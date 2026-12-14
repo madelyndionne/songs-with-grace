@@ -30,6 +30,35 @@
   `;
   document.head.appendChild(reorderStyle);
 
+  // Song-page popup, matching the book-order journey.
+  const songPageButton=document.createElement('button');
+  songPageButton.type='button'; songPageButton.className='secondary';
+  songPageButton.textContent='View Song Page'; songPageButton.disabled=true;
+  const controls=panel.querySelector('.playlist-controls');
+  controls.insertBefore(songPageButton,controls.querySelector('#swgDownloadOpen'));
+  const songDialog=document.createElement('dialog');
+  songDialog.id='swgPlaylistSongDialog'; songDialog.setAttribute('aria-label','Song page');
+  songDialog.innerHTML='<div class="swg-playlist-popup-bar"><button type="button">Close ×</button></div><iframe src="about:blank" title="Song page"></iframe>';
+  document.body.appendChild(songDialog);
+  const songFrame=songDialog.querySelector('iframe');
+  const popupStyle=document.createElement('style');
+  popupStyle.textContent=`
+    #swgPlaylistSongDialog{width:50vw;height:85vh;max-width:none;max-height:90vh;padding:0;border:1px solid #a68bb6;border-radius:12px;background:#fbfaf7;color:#29262b;overflow:hidden}
+    #swgPlaylistSongDialog::backdrop{background:rgba(0,0,0,.45)}
+    .swg-playlist-popup-bar{display:flex;justify-content:flex-end;padding:8px;background:#65407a}
+    .swg-playlist-popup-bar button{background:white;color:#382742;border:0;border-radius:6px;padding:6px 12px;cursor:pointer}
+    #swgPlaylistSongDialog iframe{display:block;width:100%;height:calc(100% - 54px);border:0}
+    @media(max-width:800px){#swgPlaylistSongDialog{width:94vw}}
+  `;
+  document.head.appendChild(popupStyle);
+  function selectedSong(){const src=audio.getAttribute('src');return src?get().find(s=>s.audio===src):null;}
+  songPageButton.addEventListener('click',()=>{
+    const song=selectedSong(); if(!song||!song.page)return;
+    songFrame.src=song.page; songDialog.showModal();
+  });
+  songDialog.querySelector('button').addEventListener('click',()=>songDialog.close());
+  songDialog.addEventListener('close',()=>{songFrame.src='about:blank';songPageButton.focus();});
+
   let current=-1;
   function get(){try{const x=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(x)?x:[]}catch(e){return []}}
   function put(items){localStorage.setItem(KEY,JSON.stringify(items));render();}
@@ -83,6 +112,7 @@
       acts.append(up,down,rm); li.append(title,acts); list.appendChild(li);
     });
     if(current>=items.length) current=-1;
+    songPageButton.disabled=!selectedSong();
     paintButtons();
   }
   function small(text,label,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',label);b.addEventListener('click',fn);return b;}
@@ -103,7 +133,7 @@
   function openPanel(){panel.classList.add('is-open');panel.setAttribute('aria-hidden','false');launch.setAttribute('aria-expanded','true');render();}
   function closePanel(){panel.classList.remove('is-open');panel.setAttribute('aria-hidden','true');launch.setAttribute('aria-expanded','false');}
   launch.addEventListener('click',()=>panel.classList.contains('is-open')?closePanel():openPanel()); close.addEventListener('click',closePanel);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!songDialog.open)closePanel();});
   playAll.addEventListener('click',()=>playIndex(current>=0?current:0,true)); prev.addEventListener('click',()=>playIndex(current-1,true)); next.addEventListener('click',()=>playIndex(current+1,true));
   clear.addEventListener('click',()=>{audio.pause();audio.removeAttribute('src');audio.load();current=-1;now.textContent='Choose songs, then press Play All.';put([]);fire('Playlist Clear',{});});
   audio.addEventListener('ended',()=>{const items=get();if(current>=0&&current<items.length-1){playIndex(current+1,false);}else{fire('Playlist Complete',{size:String(items.length)});current=-1;render();now.textContent='Playlist finished.';}});
